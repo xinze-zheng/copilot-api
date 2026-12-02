@@ -59,6 +59,7 @@ import {
   COPILOT_CHAT_COMPLETIONS_MAX_REQUEST_BYTES,
   fitCopilotChatCompletionsPayload,
 } from "~/services/copilot/chat-completions-budget"
+import { normalizeCopilotGeminiAssistantMessages } from "~/services/copilot/chat-completions-gemini"
 import { createChatCompletions as createCopilotChatCompletions } from "~/services/copilot/create-chat-completions"
 import { createMessages as createCopilotMessages } from "~/services/copilot/create-messages"
 import { createResponses as createCopilotResponses } from "~/services/copilot/create-responses"
@@ -595,6 +596,7 @@ export const handleWithMessagesApi = async (
 export const prepareCopilotChatCompletionsPayload = (
   payload: ChatCompletionsPayload,
 ): void => {
+  normalizeCopilotGeminiAssistantMessages(payload)
   applyCopilotContextCache(payload)
 }
 
