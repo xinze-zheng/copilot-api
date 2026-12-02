@@ -24,6 +24,7 @@ import {
   COPILOT_CHAT_COMPLETIONS_MAX_REQUEST_BYTES,
   fitCopilotChatCompletionsPayload,
 } from "~/services/copilot/chat-completions-budget"
+import { normalizeCopilotGeminiAssistantMessages } from "~/services/copilot/chat-completions-gemini"
 import { fetchUpstreamWithLifecycle } from "~/services/upstream-http"
 
 export const createChatCompletions = async (
@@ -42,6 +43,7 @@ export const createChatCompletions = async (
 
   let requestBody = options.preparedBody
   if (requestBody === undefined) {
+    normalizeCopilotGeminiAssistantMessages(payload)
     const fitResult = fitCopilotChatCompletionsPayload(payload, {
       compactType: options.compactType,
       maxPromptImageSize: options.maxPromptImageSize,
