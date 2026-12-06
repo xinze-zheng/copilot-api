@@ -10,6 +10,7 @@ import type {
   AnthropicUsage,
 } from "~/lib/types/anthropic"
 import type {
+  GoogleContent,
   GoogleGenerateContentPayload,
   GoogleGenerateContentResponse,
   GooglePart,
@@ -149,6 +150,28 @@ function translateToolResult(
   }
 }
 
+// Gemini rejects a user turn in which any part follows a functionResponse
+// ("Requests ending with a model turn are not supported."), so client text
+// after tool results (e.g. an interrupted or steered turn) starts a new turn.
+function appendGoogleParts(
+  contents: Array<GoogleContent>,
+  role: "user" | "model",
+  parts: Array<GooglePart>,
+): void {
+  for (const part of parts) {
+    const previous = contents.at(-1)
+    const followsToolResult =
+      role === "user"
+      && !part.functionResponse
+      && Boolean(previous?.parts.at(-1)?.functionResponse)
+    if (previous?.role === role && !followsToolResult) {
+      previous.parts.push(part)
+    } else {
+      contents.push({ role, parts: [part] })
+    }
+  }
+}
+
 export function translateAnthropicToGoogle(
   payload: AnthropicMessagesPayload,
 ): GoogleGenerateContentPayload {
@@ -221,10 +244,11 @@ export function translateAnthropicToGoogle(
       }
     }
     if (!parts.length) continue
-    const role = message.role === "assistant" ? "model" : "user"
-    const previous = result.contents.at(-1)
-    if (previous?.role === role) previous.parts.push(...parts)
-    else result.contents.push({ role, parts })
+    appendGoogleParts(
+      result.contents,
+      message.role === "assistant" ? "model" : "user",
+      parts,
+    )
   }
   for (const content of result.contents) {
     for (const part of content.parts) {
