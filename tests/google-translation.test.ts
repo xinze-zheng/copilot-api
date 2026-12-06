@@ -367,6 +367,68 @@ describe("Messages to Google translation", () => {
     ])
   })
 
+  test("starts a new user turn for content that follows tool results", () => {
+    const image = {
+      type: "image",
+      source: { type: "base64", media_type: "image/png", data: "aW1n" },
+    } as const
+    const toolUse = (id: string) =>
+      ({ type: "tool_use", id, name: "exec", input: { cmd: "ls" } }) as const
+    const toolResult = (id: string) =>
+      ({ type: "tool_result", tool_use_id: id, content: "a.txt" }) as const
+    const functionCall = (id: string) => ({
+      functionCall: { id, name: "exec", args: { cmd: "ls" } },
+    })
+    const functionResponse = (id: string) => ({
+      functionResponse: { id, name: "exec", response: { output: "a.txt" } },
+    })
+    const translated = translateAnthropicToGoogle(
+      payload({
+        messages: [
+          { role: "user", content: "list files" },
+          { role: "assistant", content: [toolUse("call-1")] },
+          {
+            role: "user",
+            content: [toolResult("call-1"), { type: "text", text: "aborted" }],
+          },
+          { role: "user", content: "try again" },
+          {
+            role: "assistant",
+            content: [toolUse("call-2"), toolUse("call-2b")],
+          },
+          { role: "user", content: [{ type: "text", text: "context" }] },
+          {
+            role: "user",
+            content: [toolResult("call-2"), toolResult("call-2b")],
+          },
+          { role: "user", content: [image] },
+        ],
+      }),
+    )
+    expect(translated.contents).toEqual([
+      { role: "user", parts: [{ text: "list files" }] },
+      { role: "model", parts: [functionCall("call-1")] },
+      { role: "user", parts: [functionResponse("call-1")] },
+      { role: "user", parts: [{ text: "aborted" }, { text: "try again" }] },
+      {
+        role: "model",
+        parts: [functionCall("call-2"), functionCall("call-2b")],
+      },
+      {
+        role: "user",
+        parts: [
+          { text: "context" },
+          functionResponse("call-2"),
+          functionResponse("call-2b"),
+        ],
+      },
+      {
+        role: "user",
+        parts: [{ inlineData: { mimeType: "image/png", data: "aW1n" } }],
+      },
+    ])
+  })
+
   test("preserves thinking text without forwarding foreign or malformed signatures", () => {
     const signatures = [
       "",
